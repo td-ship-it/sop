@@ -1,15 +1,34 @@
-# UMPSP Workflow – V1.0 starter
+# UMPSP WORKFLOW V1.1 — Simple Authentication
 
-## Cài đặt
-1. Tạo Google Spreadsheet trống, lấy ID từ URL. Mở Extensions > Apps Script, dán Code.gs, bật hiển thị manifest và dùng appsscript.json.
-2. Project Settings > Script Properties: SHEET_ID, ADMIN_EMAIL (email Google của quản trị), GAS_SECRET (chuỗi ngẫu nhiên dài tối thiểu 32 ký tự), DRIVE_FOLDER_ID (tùy chọn, ID thư mục riêng). Chạy setup() bằng tài khoản chủ sở hữu và cấp quyền. Không chia sẻ Sheet cho người dùng thông thường.
-3. Deploy > New deployment > Web app, Execute as Me, Who has access Anyone (nếu chính sách Workspace cho phép). Lấy URL /exec. Backend từ chối yêu cầu thiếu GAS_SECRET. Nếu tổ chức cấm triển khai Anyone, cần thay cơ chế kết nối, không mở quyền trái chính sách.
-4. Đưa thư mục này lên GitHub private. Cloudflare Workers & Pages > Create > Import repository > Workers. Deploy command `npx wrangler deploy`, root là thư mục chứa wrangler.toml. Hoặc chạy `npx wrangler deploy` tại máy. Đây là Workers Static Assets, không cần Pages riêng.
-5. Google Cloud Console > OAuth consent screen, tạo OAuth Client ID loại Web application; thêm chính xác origin HTTPS của Worker vào Authorized JavaScript origins. Dùng Internal nếu Workspace cho phép. Thêm biến GOOGLE_CLIENT_ID và ALLOWED_DOMAIN (ví dụ ump.edu.vn, tùy chọn) vào Worker. Thêm secret GAS_URL (URL /exec) và GAS_SECRET (trùng Script Properties). Deploy lại.
-6. Mở URL Worker, đăng nhập ADMIN_EMAIL. Tạo hội nghị thử, kiểm tra nhiệm vụ và hồ sơ. Tạo tài khoản khác trong Quản trị. Có thể chỉnh danh mục departments trực tiếp trên Sheet.
+Nâng cấp từ V1.0. Không cần OAuth. Giữ nguyên Google Sheets, Apps Script, GitHub và Cloudflare Workers.
 
-## Phạm vi
-MVP chạy qua Google Sheets/GAS và Worker: đăng nhập Google, 4 vai trò, mẫu SOP và thêm bước, tạo hội nghị, sinh nhiệm vụ theo mốc T, trạng thái/duyệt/trả lại, dashboard, hồ sơ dạng văn bản/link, duyệt hồ sơ, CSV, audit, thư mục Drive tùy chọn. Hai SOP mẫu là cấu hình đề xuất, không phải văn bản đã phê duyệt. Mốc tính ngày lịch. Thay đổi mẫu chỉ ảnh hưởng hội nghị tạo sau.
+## 1. Sao lưu
+Sao lưu Google Sheets và mã nguồn hiện tại. Không xóa sheet cũ. Không đưa mật khẩu, secret hoặc dữ liệu nhân sự lên GitHub.
 
-## Chưa triển khai
-Trình vẽ lưu đồ kéo thả, sửa/xóa mẫu qua UI, nhiều vai trò, phân quyền từng hội nghị, nhiệm vụ riêng cho từng bộ môn, upload file trực tiếp, xuất DOCX/PDF theo mẫu, email/trigger, QR, biểu quyết/bầu cử, AI, kế toán chi tiết. Hồ sơ nghiệp vụ hiện là bản ghi tổng quát. Không dùng cho biểu quyết chính thức. Google tokeninfo được gọi mỗi API, phù hợp thử nghiệm; production nên xác minh JWT bằng thư viện/JWKS, kiểm thử tải, kiểm tra quyền và bổ sung sao lưu. GAS/Cloudflare/Google OAuth chưa được kiểm thử trực tiếp do chưa có tài khoản cấu hình. Không đưa secret lên GitHub. Không nhập dữ liệu nhạy cảm trước khi kiểm tra bảo mật. Khi thay Code.gs, cập nhật deployment version.
+## 2. Apps Script
+Thay Code.gs bằng file apps-script/Code.gs. Giữ manifest hiện tại nếu đã cấu hình quyền riêng. Trong Project Settings > Script Properties:
+- SHEET_ID: ID bảng tính hiện tại.
+- GAS_SECRET: chuỗi ngẫu nhiên mạnh ít nhất 32 ký tự, giống Cloudflare.
+- ADMIN_EMAIL: email quản trị hiện tại; nếu cài mới và bỏ trống, mặc định admin@local.invalid. Nếu đã có dữ liệu, phải dùng email ADMIN hiện hữu.
+- INITIAL_ADMIN_PASSWORD: mật khẩu tự chọn, 12–128 ký tự; dùng một lần, tự xóa khi đăng nhập đầu tiên thành công.
+- DRIVE_FOLDER_ID: tùy chọn.
+Chạy setup() để thêm 3 sheet credentials, sessions, login_limits; không xóa các sheet cũ. Nếu bảng users đã có dữ liệu, setup không tạo thêm admin: kiểm tra email ADMIN hiện hữu, active TRUE.
+Deploy > Manage deployments > Edit > New version > Deploy. Execute as Me, access Anyone nếu Workspace cho phép. Giữ URL /exec cũ nếu cập nhật deployment hiện hữu.
+
+## 3. GitHub và Cloudflare
+Giải nén ZIP, chép nội dung thư mục umpsp-workflow vào thư mục gốc repository td-ship-it/sop. Commit lên main. wrangler.toml đặt name = sop. Cloudflare Workers Static Assets, deploy command npx wrangler deploy. Giữ GAS_URL và GAS_SECRET trong Variables and Secrets; có thể xóa GOOGLE_CLIENT_ID và ALLOWED_DOMAIN. Không cần Google Cloud Console.
+
+## 4. Đăng nhập
+Mở https://sop.truongduoc.workers.dev/ và nhập ADMIN_EMAIL (hoặc admin@local.invalid khi cài mới mặc định) cùng INITIAL_ADMIN_PASSWORD. Mật khẩu được băm tại Worker, không lưu mật khẩu thô trong Sheets. Phiên 8 giờ, lưu token trong bộ nhớ trình duyệt; tải lại trang phải đăng nhập lại. Quản trị > Tài khoản: nhập email, họ tên, vai trò, đơn vị, mật khẩu và trạng thái; nhập lại email để cập nhật, để trống mật khẩu nếu giữ nguyên. Tài khoản cũ cần được admin cấp mật khẩu trước khi đăng nhập.
+Đổi mật khẩu: dùng nút trên thanh điều hướng, sau đó đăng nhập lại. Cấp lại mật khẩu làm hết hiệu lực phiên cũ. Nếu mất mật khẩu admin, đặt lại INITIAL_ADMIN_PASSWORD trong Script Properties, chạy resetAdminPassword() rồi đăng nhập lại. Không chạy reset nếu không cần thiết.
+
+## 5. Kiểm thử trước khi dùng thật
+- Đăng nhập sai 5 lần, kiểm tra khóa 15 phút; thử đăng nhập đúng sau thời hạn.
+- Tạo tài khoản MEMBER và kiểm tra không thể quản trị hoặc duyệt thay BGH.
+- Tạo hội nghị thử, kiểm tra nhiệm vụ, mốc ngày, hồ sơ và xuất CSV.
+- Đổi mật khẩu, kiểm tra phiên cũ hết hiệu lực; đăng xuất và thử lại.
+- Kiểm tra dữ liệu V1.0 còn nguyên.
+- Kiểm tra quota và thời gian phản hồi Cloudflare/GAS. PBKDF2 100000 vòng có thể cần gói Workers với CPU phù hợp; không giảm số vòng tùy tiện để tránh lỗi quota.
+
+## Giới hạn
+Đã kiểm tra cú pháp JavaScript/GAS cục bộ, chưa kiểm thử với tài khoản Cloudflare/Google thật. Đây là bản nâng cấp xác thực, không bổ sung các nghiệp vụ V1.0 còn thiếu như QR, biểu quyết, xuất DOCX/PDF, email tự động, nhiều vai trò. Quyền truy cập nghiệp vụ giữ theo V1.0. Sheet sessions tích lũy theo thời gian; quản trị có thể xóa các dòng đã hết hạn (expires là epoch milliseconds). Không chia sẻ bảng tính hoặc Apps Script với người dùng thường. Không dùng dữ liệu thật trước khi kiểm thử quyền và tải.
